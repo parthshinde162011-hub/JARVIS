@@ -287,6 +287,56 @@
     }
   }
 
+  function showBackgroundStatus(data) {
+    const active = Boolean(data.backgroundMode);
+    $("backgroundStatus").textContent = active
+      ? "Background Mode: ON — Say Jarvis to Wake Me · Click not needed now"
+      : data.backgroundError
+        ? `Background Mode: OFF — ${data.backgroundError}`
+        : "Background Mode: OFF";
+    $("backgroundStatus").style.color = active ? "#63efc0" : "#89a3b8";
+    $("enableBackground").disabled = active;
+    $("disableBackground").disabled = !active;
+    if (active) {
+      status.dataset.state = "listening";
+      status.textContent = "Background listening";
+    } else if (status.dataset.state === "listening") {
+      setStatus("standby", "Standby");
+    }
+  }
+
+  async function enableBackground() {
+    $("enableBackground").disabled = true;
+    $("backgroundStatus").textContent = "Requesting site permission…";
+    try {
+      const granted = await chrome.permissions.request({
+        origins: ["http://*/*", "https://*/*"]
+      });
+      if (!granted) throw new Error("Site access was not granted.");
+      const result = await chrome.runtime.sendMessage({ type: "JARVIS_BACKGROUND_START" });
+      if (!result?.ok) throw new Error(result?.error || "Could not start background listening.");
+      showBackgroundStatus({ backgroundMode: true });
+      hint.textContent = "Microphone active. Say “Jarvis” to wake me; click Turn Off to stop.";
+    } catch (error) {
+      showBackgroundStatus({ backgroundError: error.message || "Enable failed." });
+      hint.textContent = "Background mode did not start. Check microphone and site permissions.";
+    }
+  }
+
+  async function disableBackground() {
+    $("disableBackground").disabled = true;
+    try {
+      const result = await chrome.runtime.sendMessage({ type: "JARVIS_BACKGROUND_STOP" });
+      if (!result?.ok) throw new Error(result?.error || "Could not stop background listening.");
+      $("startupEnabled").checked = false;
+      showBackgroundStatus({ backgroundMode: false });
+      hint.textContent = "Background microphone stopped.";
+    } catch (error) {
+      hint.textContent = error.message || "Could not stop background listening.";
+      $("disableBackground").disabled = false;
+    }
+  }
+
   async function runCommand(raw) {
     const command = normalize(raw);
     if (!command) return;
@@ -439,7 +489,28 @@
   chrome.storage.local.get("voice", result => {
     if (result.voice) voiceSelect.value = result.voice;
   });
-  voiceSelect.addEventListener("change", () => chrome.storage.local.set({ voice: voiceSelect.value }));
+  chrome.storage.local.get("startOnStartup", result => {
+    $("startupEnabled").checked = Boolean(result.startOnStartup);
+  });
+  voiceSelect.addEventListener("change", () => {
+    chrome.storage.local.set({ voice: voiceSelect.value });
+    chrome.runtime.sendMessage({ type: "JARVIS_BG_VOICE", voice: voiceSelect.value }).catch(() => {});
+  });
+  chrome.runtime.sendMessage({ type: "JARVIS_BACKGROUND_STATUS" }).then(showBackgroundStatus);
+  chrome.storage.session.get("backgroundLog").then(({ backgroundLog = [] }) => {
+    for (const item of backgroundLog) addMessage(item.who, item.text);
+  });
+  chrome.runtime.onMessage.addListener(message => {
+    if (message?.type === "JARVIS_BG_LOG" && message.who === "jarvis") {
+      addMessage("jarvis", String(message.text || ""));
+    }
+    if (message?.type === "JARVIS_BG_STATUS") {
+      showBackgroundStatus({
+        backgroundMode: message.enabled,
+        backgroundError: message.error
+      });
+    }
+  });
 
   if (Recognition) {
     recognition = new Recognition();
@@ -472,11 +543,24 @@
 
   $("start").addEventListener("click", startListening);
   $("stop").addEventListener("click", stopListening);
+  $("enableBackground").addEventListener("click", enableBackground);
+  $("disableBackground").addEventListener("click", disableBackground);
+  $("startupEnabled").addEventListener("change", async event => {
+    const enabled = event.target.checked;
+    const state = await chrome.runtime.sendMessage({ type: "JARVIS_BACKGROUND_STATUS" });
+    if (enabled && !state?.backgroundMode) {
+      event.target.checked = false;
+      hint.textContent = "Enable Background Mode first, then choose startup listening.";
+      return;
+    }
+    await chrome.storage.local.set({ startOnStartup: enabled });
+  });
   $("clear").addEventListener("click", () => {
     typeTimer++;
     chat.replaceChildren();
     $("confirmBox").hidden = true;
     pendingAction = null;
+    chrome.storage.session.set({ backgroundLog: [] });
   });
   $("confirm").addEventListener("click", confirmPageAction);
   $("cancel").addEventListener("click", () => {
