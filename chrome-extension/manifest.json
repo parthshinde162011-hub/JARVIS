@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "JARVIS BY PARTH",
+  "version": "1.0.0",
+  "description": "A voice assistant for browser navigation, answers, and confirmed active-tab actions.",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": [
+    "https://en.wikipedia.org/*",
+    "https://api.duckduckgo.com/*",
+    "https://api.mymemory.translated.net/*"
+  ],
+  "action": {
+    "default_title": "JARVIS BY PARTH",
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js"
+  }
+}

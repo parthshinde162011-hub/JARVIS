@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>JARVIS BY PARTH</title>
+  <style>
+    :root{color-scheme:dark;--bg:#060b13;--panel:#0b1725;--line:#2c668744;--blue:#36b9ff;--cyan:#83e5ff;--text:#eaf8ff;--muted:#89a3b8;--green:#63efc0}
+    *{box-sizing:border-box}body{margin:0;width:370px;min-height:540px;max-height:650px;overflow-x:hidden;overflow-y:auto;background:radial-gradient(ellipse at 50% 24%,#103151,#07101b 54%,var(--bg));color:var(--text);font:13px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
+    .wrap{padding:16px}.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:11px}.brand{font-size:12px;letter-spacing:.18em;font-weight:850}.brand b{color:var(--blue)}.status{font:9px ui-monospace,monospace;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}.status:before{content:"";display:inline-block;width:6px;height:6px;border-radius:50%;background:#687b8b;margin-right:6px}.status[data-state=listening]:before{background:var(--green);box-shadow:0 0 9px var(--green)}.status[data-state=thinking]:before{background:#ffcf70}.status[data-state=speaking]:before{background:var(--blue);box-shadow:0 0 9px var(--blue)}
+    .hero{text-align:center;padding:11px 0 8px}.hero h1{font-size:26px;letter-spacing:.25em;margin:0;text-shadow:0 0 16px #36b9ff77}.hero h1 span{color:var(--blue)}.reactor{width:98px;height:98px;margin:9px auto 13px;border-radius:50%;position:relative;display:grid;place-items:center;background:radial-gradient(circle,#d8fdff 0 5%,#47c4ff 9%,#145081 30%,#061421 68%);box-shadow:0 0 24px #35baff70,inset 0 0 18px #86e7ff66}.reactor:before,.reactor:after{content:"";position:absolute;inset:-9px;border:1px solid #53bcff77;border-radius:50%;animation:spin 12s linear infinite}.reactor:after{inset:-17px;border-style:dashed;opacity:.6;animation-direction:reverse;animation-duration:18s}.core{width:13px;height:13px;border-radius:50%;background:white;box-shadow:0 0 18px 7px #49c9ff}.listening .reactor .core{animation:pulse .6s infinite alternate}@keyframes spin{to{transform:rotate(360deg)}}@keyframes pulse{to{transform:scale(1.3)}}.controls{display:flex;justify-content:center;gap:7px;flex-wrap:wrap}.btn{border:1px solid #4bbfff77;border-radius:4px;padding:8px 10px;background:linear-gradient(135deg,#1276bb,#164a86);color:white;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;cursor:pointer}.btn.secondary{background:#101d2a;border-color:var(--line)}.btn.confirm{background:#12634e;border-color:#63efc080}.btn:disabled{opacity:.5;cursor:not-allowed}.voice{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:10px}.voice select{background:#101d2a;color:var(--text);border:1px solid var(--line);border-radius:3px;padding:5px}
+    .hint{height:27px;color:var(--muted);font-size:10px;text-align:center;padding:7px 0 0}.chat{height:180px;overflow:auto;border:1px solid var(--line);border-radius:6px;background:#050d16a8;padding:9px;display:flex;flex-direction:column;gap:8px}.message{max-width:92%;font-size:11px;line-height:1.45}.message.user{align-self:flex-end}.label{display:block;color:var(--muted);font:8px ui-monospace,monospace;letter-spacing:.12em;text-transform:uppercase;margin-bottom:3px}.message.user .label{text-align:right}.bubble{white-space:pre-wrap;overflow-wrap:anywhere;border:1px solid var(--line);border-left:2px solid var(--blue);border-radius:3px 9px 9px 9px;background:#0b1c2b;padding:7px 9px}.message.user .bubble{border:1px solid #36b9ff66;background:#104b79;border-radius:9px 3px 9px 9px}.source{display:block;color:var(--cyan);font-size:9px;margin:4px 0 0;text-decoration:none}.source:hover{text-decoration:underline}
+    .confirm-box{margin-top:9px;padding:9px;border:1px solid #ffcc6d66;border-radius:5px;background:#392a142b}.confirm-box[hidden]{display:none}.confirm-box strong{display:block;color:#ffdc9b;font-size:10px;margin-bottom:4px}.confirm-box p{margin:0 0 8px;color:#c6d8e4;font-size:10px}.confirm-actions{display:flex;gap:6px}.command-list{height:87px;overflow:auto;margin:9px 0 0;padding:8px 10px;border:1px solid var(--line);border-radius:5px;background:#07111c;color:var(--muted);font-size:9px;line-height:1.7}.command-list b{color:var(--cyan);letter-spacing:.1em;text-transform:uppercase}.composer{display:flex;gap:6px;margin-top:8px}.composer input{flex:1;min-width:0;background:#0a1724;border:1px solid var(--line);border-radius:4px;color:var(--text);padding:8px;font-size:11px}.footer{text-align:center;margin-top:8px;color:#68849a;font:8px ui-monospace,monospace;letter-spacing:.14em;text-transform:uppercase}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="top"><div class="brand">JARVIS <b>BY PARTH</b></div><div class="status" id="status" data-state="standby">Standby</div></header>
+    <main>
+      <section class="hero" id="hero"><h1>JAR<span>V</span>IS</h1><div class="reactor" aria-hidden="true"><div class="core"></div></div>
+        <div class="controls">
+          <button class="btn" id="start" type="button">Start Listening</button>
+          <button class="btn secondary" id="stop" type="button">Stop</button>
+          <button class="btn secondary" id="clear" type="button">Clear</button>
+          <label class="voice">Voice<select id="voice"><option value="female">Female</option><option value="male">Male</option></select></label>
+        </div>
+        <div class="hint" id="hint" aria-live="polite">Say “Jarvis” and a command.</div>
+      </section>
+      <section class="chat" id="chat" aria-label="Conversation" aria-live="polite">
+        <div class="message jarvis"><span class="label">JARVIS</span><div class="bubble">Ready. Page actions always need your confirmation.</div></div>
+      </section>
+      <section class="confirm-box" id="confirmBox" hidden>
+        <strong>Review this page action</strong>
+        <p id="confirmText"></p>
+        <div class="confirm-actions"><button class="btn confirm" id="confirm" type="button">Confirm</button><button class="btn secondary" id="cancel" type="button">Cancel</button></div>
+      </section>
+      <ul class="command-list">
+        <li><b>Open</b> ambulance page · youtube · [site] · search [query] · play [song]</li>
+        <li><b>Answer</b> what is [topic] · who is [person] · answer [question]</li>
+        <li><b>Tools</b> calculate [expression] · translate [word] to Marathi</li>
+        <li><b>Active page</b> type [text] · click [button] · scroll up/down</li>
+        <li>Typing/clicking requires confirmation. No form auto-fill or auto-submit.</li>
+        <li><b>Install</b> chrome://extensions → Developer mode → Load unpacked → choose this folder.</li>
+      </ul>
+      <form class="composer" id="composer"><input id="command" placeholder="Type a command…" autocomplete="off" aria-label="Type a command"><button class="btn" type="submit">Send</button></form>
+    </main>
+    <footer class="footer">ARGUS GPS · PARTH</footer>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>
