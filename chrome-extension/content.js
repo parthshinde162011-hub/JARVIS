@@ -34,32 +34,91 @@
   const forbiddenClick = label =>
     /\b(submit|purchase|buy|pay|delete|remove|send|post|transfer|checkout|confirm|place order)\b/i.test(label);
 
-  function insertText(text) {
+  function typeSlowly(text, expectedField, onComplete) {
+    if (text.length > 2000) {
+      onComplete({ ok: false, error: "For safety, JARVIS can type at most 2,000 characters per command." });
+      return;
+    }
+    let index = 0;
+    const typeNext = () => {
+      const field = editableField();
+      if (!field || field !== expectedField) {
+        onComplete({ ok: false, error: "Typing stopped because the focused field changed." });
+        return;
+      }
+      if (index >= text.length) {
+        onComplete({ ok: true, message: "Typing complete. Nothing was submitted." });
+        return;
+      }
+      const character = text[index++];
+      if (field instanceof HTMLTextAreaElement ||
+          (field instanceof HTMLInputElement && ["text", "search", "url", "tel"].includes(field.type))) {
+        const start = field.selectionStart ?? field.value.length;
+        const end = field.selectionEnd ?? start;
+        field.setRangeText(character, start, end, "end");
+        field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: character }));
+      } else if (field instanceof HTMLInputElement) {
+        field.value += character;
+        field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: character }));
+      } else if (!document.execCommand("insertText", false, character)) {
+        onComplete({ ok: false, error: "The focused editor did not accept typing." });
+        return;
+      }
+      setTimeout(typeNext, 18);
+    };
+    typeNext();
+  }
+
+  function showTypeConfirmation(text) {
+    if (text.length > 2000) {
+      return { ok: false, error: "For safety, JARVIS can type at most 2,000 characters per command." };
+    }
     const field = editableField();
     if (!field) return { ok: false, error: "Focus a visible text field or editor on the page first." };
-    if (field instanceof HTMLTextAreaElement ||
-        (field instanceof HTMLInputElement && ["text", "search", "url", "tel"].includes(field.type))) {
-      const start = field.selectionStart ?? field.value.length;
-      const end = field.selectionEnd ?? start;
-      field.setRangeText(text, start, end, "end");
-      field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
-      field.dispatchEvent(new Event("change", { bubbles: true }));
-    } else if (field instanceof HTMLInputElement) {
-      field.value += text;
-      field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
-      field.dispatchEvent(new Event("change", { bubbles: true }));
-    } else {
-      const inserted = document.execCommand("insertText", false, text);
-      if (!inserted) {
-        const selection = window.getSelection();
-        if (!selection?.rangeCount) return { ok: false, error: "The focused editor did not accept text insertion." };
-        selection.deleteFromDocument();
-        selection.getRangeAt(0).insertNode(document.createTextNode(text));
-        selection.collapseToEnd();
-        field.dispatchEvent(new InputEvent("input", { bubbles: true, inputType: "insertText", data: text }));
-      }
-    }
-    return { ok: true, message: "Text inserted into the focused field. Nothing was submitted." };
+    const host = document.createElement("div");
+    host.style.cssText = "all:initial;position:fixed;inset:auto 18px 18px auto;z-index:2147483647";
+    const shadow = host.attachShadow({ mode: "closed" });
+    const panel = document.createElement("section");
+    panel.style.cssText = "font:14px system-ui,sans-serif;color:#eaf8ff;background:#081522;border:1px solid #36b9ff;border-radius:10px;padding:14px;width:min(340px,calc(100vw - 48px));box-shadow:0 10px 40px #0009";
+    const title = document.createElement("strong");
+    title.textContent = "JARVIS · Review typing";
+    const preview = document.createElement("pre");
+    preview.textContent = text.slice(0, 500) + (text.length > 500 ? "…" : "");
+    preview.style.cssText = "white-space:pre-wrap;overflow-wrap:anywhere;max-height:120px;overflow:auto;background:#102438;padding:9px;border-radius:5px;font:12px/1.5 ui-monospace,monospace";
+    const note = document.createElement("p");
+    note.textContent = "Only the currently focused field will be changed. Nothing will be submitted.";
+    note.style.cssText = "font-size:11px;color:#a8c4d6";
+    const actions = document.createElement("div");
+    actions.style.cssText = "display:flex;gap:8px;justify-content:flex-end";
+    const button = (label, color) => {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.textContent = label;
+      element.style.cssText = `border:1px solid ${color};border-radius:5px;padding:8px 12px;color:#fff;background:#102438;font:700 11px system-ui;cursor:pointer`;
+      return element;
+    };
+    const confirm = button("Type text", "#36b9ff");
+    const cancel = button("Cancel", "#71869a");
+    actions.append(confirm, cancel);
+    panel.append(title, preview, note, actions);
+    shadow.append(panel);
+    document.documentElement.append(host);
+    cancel.addEventListener("click", () => host.remove(), { once: true });
+    confirm.addEventListener("click", () => {
+      title.textContent = "JARVIS · Typing...";
+      preview.textContent = "";
+      note.textContent = "Typing into the focused field. Nothing will be submitted.";
+      actions.remove();
+      typeSlowly(text, field, result => {
+        note.textContent = result.message || result.error;
+        setTimeout(() => host.remove(), 1500);
+        chrome.runtime.sendMessage({
+          type: "JARVIS_PAGE_ACTION_RESULT",
+          message: result.message || result.error
+        }).catch(() => {});
+      });
+    }, { once: true });
+    return { ok: true, message: "Review prompt shown on the page; nothing is typed until you confirm." };
   }
 
   chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
@@ -81,7 +140,17 @@
     }
 
     if (message.action === "type") {
-      sendResponse(insertText(String(data.text || "")));
+      const field = editableField();
+      if (!field) {
+        sendResponse({ ok: false, error: "Focus a visible text field or editor on the page first." });
+        return false;
+      }
+      typeSlowly(String(data.text || ""), field, sendResponse);
+      return true;
+    }
+
+    if (message.action === "confirmType") {
+      sendResponse(showTypeConfirmation(String(data.text || "")));
       return false;
     }
 

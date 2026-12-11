@@ -10,7 +10,7 @@
 
 Background listening is opt-in. The extension uses an offscreen document because a Manifest V3 service worker cannot keep a microphone session open. An **ON** badge and microphone indicator show while listening. The optional Chrome-startup setting is off by default and may fail if Chrome requires a fresh microphone gesture or permission.
 
-Background voice actions support navigation, Google search, answers, safe arithmetic, and typing into the currently focused eligible field. Typing does not submit forms. The extension does not auto-click controls. Chrome internal pages, the Web Store, and other browser-restricted pages do not permit script injection.
+Background voice actions support navigation, Google search, answers, safe arithmetic, and typing into the currently focused eligible field after an in-page confirmation. Typing is limited to 2,000 characters and never submits forms. Background voice commands cannot click controls or fill entire forms; those potentially consequential actions remain unavailable. Popup page actions retain their explicit review step. Chrome internal pages, the Web Store, and other browser-restricted pages do not permit script injection. The extension requests optional HTTP/HTTPS site access only when you enable background mode; it does not request the static `<all_urls>` permission.
 
 ## Website
 

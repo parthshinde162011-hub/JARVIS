@@ -84,18 +84,39 @@ async function handleBackgroundCommand(raw) {
     return;
   }
 
+  if (/^(?:fill form|fill the form)$/.test(command)) {
+    await chrome.runtime.sendMessage({
+      type: "JARVIS_BG_SPEAK",
+      text: "For safety, I will not automatically fill entire forms. Focus a single field and confirm a specific text insertion."
+    });
+    return;
+  }
+
+  if (/^(?:click|clear)(?:\s|$)/.test(command)) {
+    await chrome.runtime.sendMessage({
+      type: "JARVIS_BG_SPEAK",
+      text: "That page action needs popup review. Use the extension popup to review and confirm a specific action."
+    });
+    return;
+  }
+
   const typeMatch = String(raw || "").trim().match(/^type\s+([\s\S]+)$/i);
   if (typeMatch) {
     const tab = await getActiveTab();
-    let text = typeMatch[1];
+    let text = typeMatch[1]
+      .replace(/\s+and search$/i, "")
+      .replace(/\s+in\s+(?:the\s+)?(?:search box|search|comment)$/i, "")
+      .trim();
     if (/^code for two sum$/i.test(text.trim())) {
-      text = "function twoSum(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const complement = target - nums[i];\n    if (seen.has(complement)) return [seen.get(complement), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}";
+      text = "def two_sum(nums, target):\n    seen = {}\n    for i, value in enumerate(nums):\n        complement = target - value\n        if complement in seen:\n            return [seen[complement], i]\n        seen[value] = i\n    return []";
     }
-    const result = await sendPageAction("type", { text }, tab.id);
+    const result = await sendPageAction("confirmType", { text }, tab.id);
     await chrome.runtime.sendMessage({
       type: "JARVIS_BG_SPEAK",
-      text: result.ok ? result.message : result.error,
-      tabId: tab.id
+      text: result.ok
+        ? "Review the typing confirmation shown on the page. I will not submit it."
+        : result.error,
+      tabId: result.ok ? undefined : tab.id
     });
     return;
   }
@@ -251,7 +272,7 @@ function calculateExpression(source) {
 }
 
 async function sendPageAction(action, data, requestedTabId) {
-  if (!["previewType", "type", "previewClick", "click", "scroll"].includes(action)) {
+  if (!["previewType", "type", "confirmType", "previewClick", "click", "scroll"].includes(action)) {
     throw new Error("That page action is not supported.");
   }
 

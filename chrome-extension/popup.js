@@ -370,7 +370,7 @@
       let text = type[1].replace(/\s+and search$/i, "").trim();
       text = text.replace(/\s+in\s+(?:the\s+)?(?:comment|search|input|text box|[\w.-]+\.(?:com|org|net|io))$/i, "").trim();
       if (/^code for two sum$/i.test(text)) {
-        text = "function twoSum(nums, target) {\n  const seen = new Map();\n  for (let i = 0; i < nums.length; i++) {\n    const complement = target - nums[i];\n    if (seen.has(complement)) return [seen.get(complement), i];\n    seen.set(nums[i], i);\n  }\n  return [];\n}";
+        text = "def two_sum(nums, target):\n    seen = {}\n    for i, value in enumerate(nums):\n        complement = target - value\n        if complement in seen:\n            return [seen[complement], i]\n        seen[value] = i\n    return []";
       }
       await stagePageAction("type", { text }, `Text to insert: “${text.slice(0, 140)}${text.length > 140 ? "…" : ""}”.`);
       return;
